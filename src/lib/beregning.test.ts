@@ -3,6 +3,7 @@ import {
   aarligGave,
   annuitet,
   beregn,
+  bidrag,
   daekningsleje,
   irr,
   koebOgLaan,
@@ -104,5 +105,26 @@ describe('partner', () => {
     const alene = beregn(inp({ indkomstBarn: 400_000 }))
     // Samme marginalskat for begge, så skatten af overskuddet er ens
     expect(r.aarListe[0].skatAfOverskud).toBeCloseTo(alene.aarListe[0].skatAfOverskud, 0)
+  })
+})
+
+describe('bidrag efter belåning', () => {
+  const b = inp({ koebspris: 1_000_000 })
+  it('trapper bidraget i 0-40, 40-60 og 60-80 %', () => {
+    // 400.000 × 0,45 % + 200.000 × 0,85 % + 200.000 × 1,20 %
+    expect(bidrag(b, 800_000, false)).toBeCloseTo(1_800 + 1_700 + 2_400, 5)
+    expect(bidrag(b, 600_000, false)).toBeCloseTo(1_800 + 1_700, 5)
+  })
+  it('lægger tillæg for afdragsfrihed på hvert interval', () => {
+    expect(bidrag(b, 800_000, true) - bidrag(b, 800_000, false)).toBeCloseTo(200_000 * 0.0002 + 200_000 * 0.0065, 5)
+  })
+  it('60 % realkredit med større forældrelån giver lavere egenbetaling', () => {
+    const r80 = beregn(inp())
+    const r60 = beregn(inp({ realkreditAndel: 60, foraeldrelaan: 750_000 }))
+    expect(r60.aarListe[0].likviditet).toBeGreaterThan(r80.aarListe[0].likviditet)
+  })
+  it('advarer om lang afdragsfrihed over 60 %', () => {
+    expect(beregn(inp({ afdragsfriAar: 20 })).advarsler.join(' ')).toMatch(/60 %/)
+    expect(beregn(inp({ afdragsfriAar: 20, realkreditAndel: 60, foraeldrelaan: 750_000 })).advarsler.join(' ')).not.toMatch(/afdragsfrie år/)
   })
 })

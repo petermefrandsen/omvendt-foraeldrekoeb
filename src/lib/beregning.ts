@@ -22,7 +22,13 @@ export interface Input {
   // Finansiering
   realkreditAndel: number // % af købspris, maks. 80
   realkreditRente: number // %
-  bidragssats: number // %
+  // Bidrag trappes efter belåning (andel af lånet i hvert interval af boligens værdi)
+  bidrag0_40: number // %
+  bidrag40_60: number // %
+  bidrag60_80: number // %
+  afdragsfriTillaeg0_40: number // % ekstra uden afdrag
+  afdragsfriTillaeg40_60: number
+  afdragsfriTillaeg60_80: number
   realkreditLoebetid: number // år
   afdragsfriAar: number
   bankRente: number // %
@@ -65,7 +71,13 @@ export const standardInput: Input = {
   markedsleje: 12_000,
   realkreditAndel: 80,
   realkreditRente: 4.0,
-  bidragssats: 0.8,
+  // Totalkredit, fast rente, prisblad 1.7.2026
+  bidrag0_40: 0.45,
+  bidrag40_60: 0.85,
+  bidrag60_80: 1.2,
+  afdragsfriTillaeg0_40: 0,
+  afdragsfriTillaeg40_60: 0.02,
+  afdragsfriTillaeg60_80: 0.65,
   realkreditLoebetid: 30,
   afdragsfriAar: 0,
   bankRente: 6.5,
@@ -241,6 +253,29 @@ function husstandensRentefradrag(inp: Input, renter: number): number {
   return ejere(inp).reduce((s, e) => s + rentefradrag(renter * e.andel, inp.kommuneskat), 0)
 }
 
+/**
+ * Årligt bidrag på et realkreditlån. Lånet fordeles i intervallerne 0-40 %, 40-60 % og 60-80 % af
+ * boligens værdi (købsprisen), og hvert interval har sin egen sats. Når lånet afdrages, falder
+ * de dyreste dele væk først.
+ */
+export function bidrag(inp: Input, gaeld: number, afdragsfri: boolean): number {
+  const v = inp.koebspris
+  const trin: [number, number, number, number][] = [
+    [0, 0.4, inp.bidrag0_40, inp.afdragsfriTillaeg0_40],
+    [0.4, 0.6, inp.bidrag40_60, inp.afdragsfriTillaeg40_60],
+    [0.6, 0.8, inp.bidrag60_80, inp.afdragsfriTillaeg60_80],
+  ]
+  return trin.reduce((sum, [fra, til, sats, tillaeg]) => {
+    const del = Math.max(0, Math.min(gaeld, til * v) - fra * v)
+    return sum + (del * (sats + (afdragsfri ? tillaeg : 0))) / 100
+  }, 0)
+}
+
+/** Gennemsnitlig bidragssats i år 1 i procent. */
+export function gnsBidragssats(inp: Input, gaeld: number): number {
+  return gaeld > 0 ? (bidrag(inp, gaeld, inp.afdragsfriAar > 0) / gaeld) * 100 : 0
+}
+
 function driftAar(inp: Input, t: number): number {
   const base = inp.grundskyld + inp.forsikring + inp.oevrigeUdgifter + inp.vedligehold + inp.revisor
   return base * Math.pow(1 + inp.aarligOmkostningsstigning / 100, t - 1)
@@ -272,12 +307,14 @@ function likviditetAar1(inp: Input, realkredit: number, bank: number, maanedligL
   const skattepligtig = Math.max(leje, inp.markedsleje * 12)
   const drift = driftAar(inp, 1)
   const skat = skatAfOverskud(inp, skattepligtig - drift)
-  const rkSats = inp.realkreditRente + inp.bidragssats
-  const rkRenter = realkredit * (rkSats / 100)
+  const rkRente = realkredit * (inp.realkreditRente / 100)
+  const rkRenter = rkRente + bidrag(inp, realkredit, inp.afdragsfriAar >= 1)
   const bRenter = bank * (inp.bankRente / 100)
   const renter = rkRenter + bRenter
   const rkAfdrag =
-    inp.afdragsfriAar >= 1 ? 0 : annuitet(realkredit, rkSats, inp.realkreditLoebetid - inp.afdragsfriAar) - rkRenter
+    inp.afdragsfriAar >= 1
+      ? 0
+      : annuitet(realkredit, inp.realkreditRente, inp.realkreditLoebetid - inp.afdragsfriAar) - rkRente
   const bAfdrag = annuitet(bank, inp.bankRente, inp.bankLoebetid) - bRenter
   return leje - drift - skat - renter + husstandensRentefradrag(inp, renter) - rkAfdrag - bAfdrag
 }
@@ -331,9 +368,13 @@ export function beregn(inp: Input): Resultat {
       'Lejen er over markedslejen. Det kan stride mod lejeloven og påvirke forældrenes boligydelse.',
     )
 
+  const rkBelaaning = inp.koebspris > 0 ? realkredit / inp.koebspris : 0
+  if (inp.afdragsfriAar > 10 && rkBelaaning > 0.6)
+    advarsler.push('Over 60 % belåning kan I normalt højst få 10 afdragsfrie år. Op til 30 år kræver, at realkreditten er højst 60 %.')
+
   const gave = aarligGave(inp)
-  const rkSats = inp.realkreditRente + inp.bidragssats
-  const rkYdelse = annuitet(realkredit, rkSats, inp.realkreditLoebetid - inp.afdragsfriAar)
+  // Ydelsen beregnes på rente alene. Bidraget betales oveni og fradrages som renter.
+  const rkYdelse = annuitet(realkredit, inp.realkreditRente, inp.realkreditLoebetid - inp.afdragsfriAar)
   const bankYdelse = annuitet(bankLaan, inp.bankRente, inp.bankLoebetid)
 
   let rk = realkredit
@@ -353,8 +394,10 @@ export function beregn(inp: Input): Resultat {
     const overskudFoerRenter = skattepligtigLeje - drift
     const skat = skatAfOverskud(inp, overskudFoerRenter)
 
-    const rkRenter = rk * (rkSats / 100)
-    const rkAfdrag = rk <= 0 || t <= inp.afdragsfriAar ? 0 : Math.min(rk, rkYdelse - rkRenter)
+    const afdragsfri = t <= inp.afdragsfriAar
+    const rkRente = rk * (inp.realkreditRente / 100)
+    const rkRenter = rkRente + bidrag(inp, rk, afdragsfri)
+    const rkAfdrag = rk <= 0 || afdragsfri ? 0 : Math.min(rk, rkYdelse - rkRente)
     const bRenter = bank * (inp.bankRente / 100)
     const bAfdrag = bank <= 0 ? 0 : Math.min(bank, bankYdelse - bRenter)
     const renter = rkRenter + bRenter
@@ -446,6 +489,13 @@ export function beregn(inp: Input): Resultat {
     raad.push(
       `Markedslejen giver overskud. Lejen dækker allerede alle udgifter ved ${kr(dl)}/md., så gaverne kan stoppe, når lånene er bragt ned.`,
     )
+  if (rkBelaaning > 0.6 && inp.foraeldrelaan + inp.egneMidler < 0.4 * inp.koebspris) {
+    const ekstra = Math.round(realkredit - 0.6 * inp.koebspris)
+    const sparetBidrag = bidrag(inp, realkredit, false) - bidrag(inp, 0.6 * inp.koebspris, false)
+    raad.push(
+      `Kan realkreditten holdes på 60 % (fx med ${kr(ekstra)} mere i rentefrit forældrelån), sparer I ca. ${kr(sparetBidrag)} i bidrag i år 1 plus renterne af beløbet. Under 60 % koster afdragsfrihed næsten intet ekstra, og grænsen på 4 × indkomst gælder ikke.`,
+    )
+  }
   raad.push(
     'Forældrene kan som lejere søge boligydelse. Få bekræftet hos Udbetaling Danmark, at leje fra eget barn godkendes.',
   )
