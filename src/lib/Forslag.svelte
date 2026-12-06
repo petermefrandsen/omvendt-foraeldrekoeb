@@ -138,6 +138,13 @@
         med afdrag. Kreditvurderingen sker ud fra et 30-årigt fastforrentet lån.
       </li>
       <li>
+        <strong>60 %-grænsen:</strong> Bidraget trappes efter belåning, fx Totalkredit (fast rente, 1.7.2026):
+        0,45 % på den del af lånet, der ligger i 0–40 % af værdien, 0,85 % i 40–60 % og 1,20 % over 60 %.
+        Afdragsfrihed koster 0 / 0,02 / 0,65 % ekstra. Op til 30 afdragsfrie år kræver højst 60 % belåning, og
+        reglen om gæld over 4 × indkomst gælder kun over 60 %.
+        <a href="https://totalkredit.dk/siteassets/dokumenter/privat/prisblad/prisblad-galdende-pr.-1.-juli-2026.pdf">Totalkredit prisblad</a>
+      </li>
+      <li>
         Mange realkreditinstitutter prissætter udlejningsboliger som "investering" med højere bidrag. Appen lader
         brugeren indtaste rente og bidrag selv.
       </li>
@@ -272,7 +279,8 @@
     <h2>Plan</h2>
     <ol>
       <li><strong>Fase 1 – beregner (nu):</strong> alle input, år-for-år-beregning, månedsbudget, dækningsleje, salg og IRR, partner, gaver i et valgt antal år, advarsler, gode råd, grafer, deling via link og tests.</li>
-      <li><strong>Fase 2 – beslutningsstøtte:</strong> følsomhed (rente, prisfald, tomgang), forældrenes økonomi før og efter, flere scenarier side om side.</li>
+      <li><strong>Fase 2 – arv og boafgift (nu):</strong> fanen Arv og boafgift sammenligner at gøre ingenting, at blive boende og give gaver finansieret af et lån i friværdien, og omvendt forældrekøb. Trappet bidrag og 60 %-regler i beregneren.</li>
+      <li><strong>Fase 3:</strong> følsomhed (rente, prisfald, tomgang) og flere scenarier side om side.</li>
       <li><strong>Senere:</strong> <a href="https://github.com/petermefrandsen/omvendt-foraeldrekoeb/issues/2">forældrene sælger deres eget hus</a> og <a href="https://github.com/petermefrandsen/omvendt-foraeldrekoeb/issues/3">flere søskende</a>.</li>
     </ol>
   </section>

@@ -1,20 +1,22 @@
 <script lang="ts">
-  import { beregn, kr, standardInput, type Input } from './beregning'
+  import { beregn, gnsBidragssats, kr, standardInput, type Input } from './beregning'
   import Felt from './Felt.svelte'
   import LinjeGraf from './LinjeGraf.svelte'
   import SoejleGraf from './SoejleGraf.svelte'
-  import { delLink, gem, indlaes } from './tilstand'
+  import { standardForaeldre } from './arv'
+  import { scenarie } from './scenarie.svelte'
+  import { delLink, gem } from './tilstand'
 
-  let inp: Input = $state(indlaes())
+  const inp: Input = scenarie.barn
   const res = $derived(beregn(inp))
   const aar1 = $derived(res.aarListe[0])
   const sidste = $derived(res.aarListe.at(-1))
 
-  $effect(() => gem($state.snapshot(inp)))
+  $effect(() => gem($state.snapshot(scenarie)))
 
   let kopieret = $state(false)
   async function del() {
-    const link = delLink($state.snapshot(inp))
+    const link = delLink($state.snapshot(scenarie))
     history.replaceState(null, '', link)
     try {
       await navigator.clipboard.writeText(link)
@@ -26,6 +28,7 @@
   }
   function nulstil() {
     Object.assign(inp, standardInput)
+    Object.assign(scenarie.foraeldre, standardForaeldre)
     history.replaceState(null, '', location.pathname)
   }
   function brugDaekningsleje() {
@@ -74,9 +77,12 @@
       <Felt label="Rentefrit lån fra forældrene" bind:value={inp.foraeldrelaan} step={10000} hjaelp="Anfordringslån med gældsbrev, fx af friværdien fra forældrenes salg." />
       <Felt label="Realkredit" bind:value={inp.realkreditAndel} enhed="%" step={5} max={80} />
       <Felt label="Realkreditrente" bind:value={inp.realkreditRente} enhed="%" step={0.1} />
-      <Felt label="Bidragssats" bind:value={inp.bidragssats} enhed="%" step={0.05} hjaelp="Udlejningsboliger har ofte højere bidrag end ejerboliger." />
+      <Felt label="Bidrag, del af lån 0–40 %" bind:value={inp.bidrag0_40} enhed="%" step={0.05} />
+      <Felt label="Bidrag, del af lån 40–60 %" bind:value={inp.bidrag40_60} enhed="%" step={0.05} />
+      <Felt label="Bidrag, del af lån 60–80 %" bind:value={inp.bidrag60_80} enhed="%" step={0.05} hjaelp={`Standard: Totalkredit, fast rente, 1.7.2026. Gennemsnit i år 1: ${gnsBidragssats(inp, res.realkreditLaan).toFixed(2).replace('.', ',')} %. Udlejningsboliger kan få et højere bidrag.`} />
+      <button class="link" onclick={() => (inp.realkreditAndel = 60)}>Sæt realkredit til 60 %</button>
       <Felt label="Løbetid realkredit" bind:value={inp.realkreditLoebetid} enhed="år" step={1} min={10} max={30} />
-      <Felt label="Afdragsfrie år" bind:value={inp.afdragsfriAar} enhed="år" step={1} max={10} />
+      <Felt label="Afdragsfrie år" bind:value={inp.afdragsfriAar} enhed="år" step={1} max={30} hjaelp="Op til 10 år over 60 % belåning, op til 30 år ved højst 60 %. Tillæg for afdragsfrihed: 0 / 0,02 / 0,65 % pr. interval." />
       <Felt label="Bankrente" bind:value={inp.bankRente} enhed="%" step={0.1} />
       <Felt label="Løbetid banklån" bind:value={inp.bankLoebetid} enhed="år" step={1} min={1} max={30} />
     </details>
@@ -219,12 +225,12 @@
             <tbody>
               <tr><td>Husstandens egne penge i alt</td><td>{kr(res.egenbetaling)}</td></tr>
               <tr><td>Gaver fra forældrene i alt</td><td>{kr(res.samledeGaver)}</td></tr>
-              <tr><td>Formue med omvendt forældrekøb</td><td>{kr(res.nettoformue)}</td></tr>
+              <tr><td>Formue med omvendt forældrekøb</td><td>{kr(res.nettoformue + res.opsparetOverskud)}</td></tr>
               <tr><td>Hvis egne penge var investeret ({pct(inp.alternativtAfkast)})</td><td>{kr(res.alternativFormue)}</td></tr>
-              <tr class="sum"><td>Forskel</td><td>{fortegn(res.nettoformue - res.alternativFormue)}</td></tr>
+              <tr class="sum"><td>Forskel</td><td>{fortegn(res.nettoformue + res.opsparetOverskud - res.alternativFormue)}</td></tr>
             </tbody>
           </table>
-          <p class="note">Gaverne indgår i formuen med forældrekøbet, men ikke i alternativet, fordi de også kunne gives uden et køb.</p>
+          <p class="note">Formuen inkluderer år med overskud, opsparet med samme afkast. Gaverne indgår i formuen med forældrekøbet, men ikke i alternativet, fordi de også kunne gives uden et køb.</p>
         </div>
       </div>
     {/if}

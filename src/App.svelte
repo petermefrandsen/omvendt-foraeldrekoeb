@@ -1,14 +1,16 @@
 <script lang="ts">
+  import Arv from './lib/Arv.svelte'
   import Beregner from './lib/Beregner.svelte'
   import Forslag from './lib/Forslag.svelte'
 
-  type Fane = 'beregner' | 'regler'
-  const fraHash = (): Fane => (location.hash.startsWith('#regler') ? 'regler' : 'beregner')
+  type Fane = 'beregner' | 'arv' | 'regler'
+  const fraHash = (): Fane =>
+    location.hash.startsWith('#regler') ? 'regler' : location.hash.startsWith('#arv') ? 'arv' : 'beregner'
   let fane: Fane = $state(fraHash())
   function vaelg(f: Fane) {
     fane = f
-    if (f === 'regler') history.replaceState(null, '', '#regler')
-    else if (location.hash === '#regler') history.replaceState(null, '', location.pathname)
+    if (f !== 'beregner') history.replaceState(null, '', '#' + f)
+    else if (location.hash === '#regler' || location.hash === '#arv') history.replaceState(null, '', location.pathname)
   }
 </script>
 
@@ -20,6 +22,7 @@
   </div>
   <div class="faner" role="tablist">
     <button role="tab" aria-selected={fane === 'beregner'} onclick={() => vaelg('beregner')}>Beregner</button>
+    <button role="tab" aria-selected={fane === 'arv'} onclick={() => vaelg('arv')}>Arv og boafgift</button>
     <button role="tab" aria-selected={fane === 'regler'} onclick={() => vaelg('regler')}>Regler og model</button>
   </div>
 </header>
@@ -27,6 +30,8 @@
 <main>
   {#if fane === 'beregner'}
     <Beregner />
+  {:else if fane === 'arv'}
+    <Arv />
   {:else}
     <Forslag />
   {/if}
