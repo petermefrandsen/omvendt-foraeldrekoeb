@@ -2,36 +2,50 @@
   import Arv from './lib/Arv.svelte'
   import Beregner from './lib/Beregner.svelte'
   import Forslag from './lib/Forslag.svelte'
+  import Overblik from './lib/Overblik.svelte'
 
-  type Fane = 'beregner' | 'arv' | 'regler'
-  const fraHash = (): Fane =>
-    location.hash.startsWith('#regler') ? 'regler' : location.hash.startsWith('#arv') ? 'arv' : 'beregner'
+  type Fane = 'overblik' | 'arv' | 'beregner' | 'regler'
+  const faner: [Fane, string][] = [
+    ['overblik', 'Overblik'],
+    ['arv', 'Detaljer: arv og lån'],
+    ['beregner', 'Detaljer: hvis barnet køber'],
+    ['regler', 'Regler og kilder'],
+  ]
+  const fraHash = (): Fane => {
+    const h = location.hash.slice(1)
+    return (faner.find(([id]) => h.startsWith(id))?.[0] ?? 'overblik') as Fane
+  }
   let fane: Fane = $state(fraHash())
   function vaelg(f: Fane) {
     fane = f
-    if (f !== 'beregner') history.replaceState(null, '', '#' + f)
-    else if (location.hash === '#regler' || location.hash === '#arv') history.replaceState(null, '', location.pathname)
+    history.replaceState(null, '', f === 'overblik' ? location.pathname : '#' + f)
+    window.scrollTo({ top: 0 })
   }
 </script>
 
 <header>
   <div>
-    <p class="eyebrow">Business case · regler for 2026</p>
-    <h1>Omvendt forældrekøb</h1>
-    <p class="lead">Kan det betale sig at købe en bolig og leje den ud til sine forældre? Indtast jeres tal og se økonomien år for år.</p>
+    <p class="eyebrow">Arv, bolig og pension · regler for 2026</p>
+    <h1>Hvad er bedst for familien?</h1>
+    <p class="lead">
+      Når forældrene sælger huset og køber en ny bolig: Hvordan får de en god økonomi, og hvordan betaler familien
+      mindst muligt i boafgift?
+    </p>
   </div>
   <div class="faner" role="tablist">
-    <button role="tab" aria-selected={fane === 'beregner'} onclick={() => vaelg('beregner')}>Beregner</button>
-    <button role="tab" aria-selected={fane === 'arv'} onclick={() => vaelg('arv')}>Arv og boafgift</button>
-    <button role="tab" aria-selected={fane === 'regler'} onclick={() => vaelg('regler')}>Regler og model</button>
+    {#each faner as [id, navn] (id)}
+      <button role="tab" aria-selected={fane === id} onclick={() => vaelg(id)}>{navn}</button>
+    {/each}
   </div>
 </header>
 
 <main>
-  {#if fane === 'beregner'}
-    <Beregner />
+  {#if fane === 'overblik'}
+    <Overblik visDetaljer={vaelg} />
   {:else if fane === 'arv'}
     <Arv />
+  {:else if fane === 'beregner'}
+    <Beregner />
   {:else}
     <Forslag />
   {/if}
@@ -39,8 +53,8 @@
 
 <footer>
   <p>
-    Et beregningsværktøj, ikke skatte- eller juridisk rådgivning. Tal med bank, revisor og advokat før et køb.
-    Kildekode på <a href="https://github.com/petermefrandsen/omvendt-foraeldrekoeb">GitHub</a>.
+    Et beregningsværktøj, ikke skatte- eller juridisk rådgivning. Tal med bank, revisor og advokat, før I beslutter
+    noget. Kildekode på <a href="https://github.com/petermefrandsen/omvendt-foraeldrekoeb">GitHub</a>.
   </p>
 </footer>
 
@@ -64,9 +78,11 @@
   .lead {
     color: var(--muted);
     margin: 0 0 1rem;
+    max-width: 48rem;
   }
   .faner {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.25rem;
   }
   .faner button {
@@ -91,7 +107,8 @@
     font-size: 0.85rem;
   }
   @media print {
-    .faner {
+    .faner,
+    footer {
       display: none;
     }
   }
