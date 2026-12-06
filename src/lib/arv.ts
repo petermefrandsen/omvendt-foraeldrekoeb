@@ -25,6 +25,9 @@ export interface ForaeldreInput {
   // Skat og afkast
   afkast: number // % efter skat på forældrenes kontante midler
   barnFlytterInd: boolean // barnet flytter selv ind senere, så parcelhusreglen kan gælde
+  // Rentefrit anfordringslån til barnet af overskuddet efter boligkøbet
+  laanTilBarn: number
+  tilbagebetalingMd: number // barnets faste månedlige afdrag til forældrene
 }
 
 export const standardForaeldre: ForaeldreInput = {
@@ -45,6 +48,8 @@ export const standardForaeldre: ForaeldreInput = {
   gaverPrAar: 161_200,
   afkast: 2,
   barnFlytterInd: false,
+  laanTilBarn: 1_500_000,
+  tilbagebetalingMd: 7_500,
 }
 
 export interface Forloeb {
@@ -200,3 +205,78 @@ export function beregnArv(f: ForaeldreInput, barn: Input): ArvResultat {
   return { aar: n, forloeb: [forloeb1, forloeb2, forloeb3], barn: barnRes, advarsler }
 }
 
+
+export interface LaanAar {
+  aar: number
+  restgaeld: number // barnets gæld til forældrene ved årets slutning
+  barnetsDepot: number // barnets investering af de lånte penge
+  egenInvestering: number // hvis forældrene selv investerede og hævede det samme
+}
+
+export interface LaanPlan {
+  aarTilIndfriet: number | null // null: ikke indfriet inden for horisonten
+  maanedligUdbetaling: number
+  aarListe: LaanAar[]
+  // Ved slutningen af horisonten
+  boafgiftMedLaan: number
+  boafgiftEgenInvestering: number
+  familieMedLaan: number
+  familieEgenInvestering: number
+  aeldrecheckBeholdt: number // ældrecheck med lånet (friværdi og lån antages ikke at tælle)
+  aeldrecheckEgenInvestering: number
+}
+
+/**
+ * Forældrene køber selv og låner overskuddet rentefrit til barnet som anfordringslån. Barnet betaler et fast
+ * beløb hver måned som tilskud til forældrenes pension og investerer resten. Sammenlignes med, at forældrene
+ * selv investerer overskuddet og hæver det samme beløb.
+ */
+export function laanPlan(f: ForaeldreInput, barn: Input): LaanPlan {
+  const n = Math.max(1, barn.horisont)
+  const husN = f.husvaerdi * Math.pow(1 + barn.aarligPrisstigning / 100, n)
+  const bundfradrag = f.par ? 2 : 1
+  const aarligt = f.tilbagebetalingMd * 12
+  const rBarn = barn.alternativtAfkast / 100
+  const rForaeldre = f.afkast / 100
+  const graense = S.aeldrecheckFormuegraense.vaerdi
+
+  let rest = f.laanTilBarn
+  let depot = f.laanTilBarn
+  let egen = f.laanTilBarn
+  let aarTilIndfriet: number | null = null
+  let checkLaan = 0
+  let checkEgen = 0
+  const aarListe: LaanAar[] = []
+  for (let t = 1; t <= n; t++) {
+    // Ældrecheck afhænger af likvid formue 1. januar. Opsparingen ud over overskuddet er den samme i begge.
+    if (f.faarAeldrecheck) {
+      if (f.likvidFormue <= graense) checkLaan += S.aeldrecheck.vaerdi
+      if (f.likvidFormue + egen <= graense) checkEgen += S.aeldrecheck.vaerdi
+    }
+    const betalt = Math.min(aarligt, rest)
+    rest -= betalt
+    if (rest <= 0 && aarTilIndfriet === null) aarTilIndfriet = t - 1 + betalt / aarligt
+    depot = depot * (1 + rBarn) - betalt
+    egen = Math.max(0, egen * (1 + rForaeldre) - aarligt)
+    aarListe.push({ aar: t, restgaeld: rest, barnetsDepot: depot, egenInvestering: egen })
+  }
+  const opsparingN = f.likvidFormue * Math.pow(1 + rForaeldre, n)
+  const boLaan = husN + rest + opsparingN
+  const boEgen = husN + egen + opsparingN
+  const afgLaan = boafgift(boLaan, bundfradrag)
+  const afgEgen = boafgift(boEgen, bundfradrag)
+  // Barnet arver fordringen og skylder den til sig selv; depotet minus restgælden er barnets gevinst.
+  const familieMedLaan = boLaan - afgLaan + (depot - rest) + checkLaan
+  const familieEgen = boEgen - afgEgen + checkEgen
+  return {
+    aarTilIndfriet: aarTilIndfriet ?? (f.laanTilBarn === 0 ? 0 : null),
+    maanedligUdbetaling: f.tilbagebetalingMd,
+    aarListe,
+    boafgiftMedLaan: afgLaan,
+    boafgiftEgenInvestering: afgEgen,
+    familieMedLaan,
+    familieEgenInvestering: familieEgen,
+    aeldrecheckBeholdt: checkLaan,
+    aeldrecheckEgenInvestering: checkEgen,
+  }
+}

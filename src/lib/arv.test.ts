@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afgiftsfriGave, beregnArv, boafgift, standardForaeldre } from './arv'
+import { afgiftsfriGave, beregnArv, boafgift, laanPlan, standardForaeldre } from './arv'
 import { standardInput } from './beregning'
 
 describe('boafgift', () => {
@@ -47,5 +47,27 @@ describe('forældrene køber selv', () => {
     const r = beregnArv(f, b)
     expect(r.forloeb[0].navn).toBe('Forældrene køber selv')
     expect(r.forloeb[0].familienIAlt).toBeGreaterThan(r.forloeb[2].familienIAlt)
+  })
+})
+
+describe('rentefrit lån med tilbagebetaling', () => {
+  const f = { ...standardForaeldre, harHus: false, husvaerdi: 3_250_000, likvidFormue: 50_000, laanTilBarn: 1_500_000, tilbagebetalingMd: 7_500 }
+  const b = { ...standardInput, horisont: 20 }
+  it('beregner hvornår lånet er betalt', () => {
+    expect(laanPlan(f, b).aarTilIndfriet).toBeCloseTo(1_500_000 / 90_000, 5)
+  })
+  it('restgælden falder lineært og stopper ved 0', () => {
+    const p = laanPlan(f, b)
+    expect(p.aarListe[0].restgaeld).toBe(1_410_000)
+    expect(p.aarListe.at(-1)!.restgaeld).toBe(0)
+  })
+  it('beholder ældrechecken og sparer boafgift i forhold til at investere selv', () => {
+    const p = laanPlan(f, b)
+    expect(p.aeldrecheckBeholdt).toBeGreaterThan(p.aeldrecheckEgenInvestering)
+    expect(p.boafgiftMedLaan).toBeLessThanOrEqual(p.boafgiftEgenInvestering)
+    expect(p.familieMedLaan).toBeGreaterThan(p.familieEgenInvestering)
+  })
+  it('lånet varer længere end horisonten ved lav tilbagebetaling', () => {
+    expect(laanPlan({ ...f, tilbagebetalingMd: 1_000 }, b).aarTilIndfriet).toBeNull()
   })
 })

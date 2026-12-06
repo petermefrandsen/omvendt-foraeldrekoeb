@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { afgiftsfriGave, beregnArv } from './arv'
+  import { afgiftsfriGave, beregnArv, laanPlan } from './arv'
+  import LinjeGraf from './LinjeGraf.svelte'
   import { kr } from './beregning'
   import Felt from './Felt.svelte'
   import { scenarie } from './scenarie.svelte'
@@ -12,6 +13,9 @@
   const bedst = $derived(res.forloeb.reduce((a, b) => (b.familienIAlt > a.familienIAlt ? b : a)))
   const maks = $derived(Math.max(...res.forloeb.map((x) => Math.max(0, x.familienIAlt))) || 1)
   const maksGave = $derived(afgiftsfriGave(f, barn.harPartner))
+  const plan = $derived(laanPlan(f, barn))
+  const aarTekst = (x: number | null) =>
+    x === null ? `mere end ${res.aar} år` : `${x.toFixed(1).replace('.', ',')} år`
 
   $effect(() => gem($state.snapshot(scenarie)))
 </script>
@@ -48,6 +52,11 @@
       <Felt label="Gaver pr. år" bind:value={f.gaverPrAar} step={5000} hjaelp={`Afgiftsfrit maks.: ${kr(maksGave)} (${f.par ? 'to forældre' : 'én forælder'}${barn.harPartner ? ' inkl. svigerbarn' : ''}).`} />
       <button class="link" onclick={() => (f.gaverPrAar = maksGave)}>Brug det afgiftsfrie maksimum</button>
       <Felt label="Rente inkl. bidrag på lån i friværdi" bind:value={f.gaveLaanRente} enhed="%" step={0.1} hjaelp="Afdragsfrit realkreditlån eller seniorlån, højst 60 % af værdien. Renterne lægges til lånet." />
+    </details>
+    <details open>
+      <summary>Rentefrit lån til barnet</summary>
+      <Felt label="Lån af overskuddet" bind:value={f.laanTilBarn} step={50000} hjaelp="Fx det, der er tilbage efter salg af det gamle hus og køb af det nye." />
+      <Felt label="Barnet betaler tilbage pr. md." bind:value={f.tilbagebetalingMd} enhed="kr./md." step={500} hjaelp="Et fast tilskud til forældrenes pension." />
     </details>
     <details open>
       <summary>Omvendt forældrekøb</summary>
@@ -97,6 +106,35 @@
         </tbody>
       </table>
     </div>
+
+    <section class="laan">
+      <h2>Rentefrit lån til barnet med månedlig tilbagebetaling</h2>
+      <p class="muted">
+        Forældrene køber selv og låner {kr(f.laanTilBarn)} rentefrit til barnet som anfordringslån. Barnet betaler
+        {kr(f.tilbagebetalingMd)} om måneden tilbage som tilskud til deres pension og investerer resten. Sammenlignet
+        med, at forældrene selv investerer pengene og hæver det samme hver måned.
+      </p>
+      <div class="tiles">
+        <div class="tile"><span>Lånet er betalt tilbage efter</span><strong>{aarTekst(plan.aarTilIndfriet)}</strong></div>
+        <div class="tile"><span>Boafgift sparet</span><strong>{kr(plan.boafgiftEgenInvestering - plan.boafgiftMedLaan)}</strong></div>
+        <div class="tile"><span>Ældrecheck beholdt</span><strong>{kr(plan.aeldrecheckBeholdt - plan.aeldrecheckEgenInvestering)}</strong><small>over {res.aar} år, før skat</small></div>
+        <div class="tile"><span>Familien har mere</span><strong>{kr(plan.familieMedLaan - plan.familieEgenInvestering)}</strong><small>efter {res.aar} år</small></div>
+      </div>
+      <LinjeGraf
+        titel="Lånet og forældrenes alternativ over tid"
+        serier={[
+          { navn: 'Restgæld på lånet', farve: 'var(--series-1)', data: plan.aarListe.map((a) => a.restgaeld) },
+          { navn: 'Egen investering', farve: 'var(--series-2)', data: plan.aarListe.map((a) => a.egenInvestering) },
+          { navn: 'Barnets depot', farve: 'var(--series-3)', data: plan.aarListe.map((a) => a.barnetsDepot) },
+        ]}
+      />
+      <ul class="punkter">
+        <li>Lånet indgår i boet med restgælden, uanset hvad barnet får pengene til at vokse til. Afkastet ligger hos barnet uden boafgift.</li>
+        <li>Det er et anfordringslån: forældrene kan til enhver tid kræve resten betalt tilbage, fx til pleje eller en større udgift.</li>
+        <li>Skriv et gældsbrev, og betal faktisk hver måned. Om lånet tæller som likvid formue ved ældrechecken, vurderer Udbetaling Danmark konkret. Beregningen antager, at det ikke tæller.</li>
+        <li>Afkastet beregnes med barnets alternative afkast fra beregneren ({String(barn.alternativtAfkast).replace('.', ',')} %) og forældrenes afkast ({String(f.afkast).replace('.', ',')} %).</li>
+      </ul>
+    </section>
 
     <div class="forklaringer">
       {#each res.forloeb as x (x.navn)}
@@ -290,6 +328,46 @@
     background: var(--card);
     border: 1px solid var(--line);
     border-left: 4px solid var(--series-3);
+  }
+  .laan {
+    border-top: 1px solid var(--line);
+    padding-top: 1rem;
+    margin-bottom: 1.25rem;
+  }
+  .laan h2 {
+    font-size: 1.2rem;
+    margin: 0 0 0.3rem;
+  }
+  .muted {
+    color: var(--muted);
+    font-size: 0.88rem;
+  }
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: 0.75rem;
+    margin: 0.75rem 0 1rem;
+  }
+  .tile {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--card);
+    padding: 0.6rem 0.8rem;
+    display: flex;
+    flex-direction: column;
+  }
+  .tile span,
+  .tile small {
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  .tile strong {
+    font-size: 1.2rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .punkter {
+    font-size: 0.86rem;
+    padding-left: 1.2rem;
   }
   .note {
     font-size: 0.78rem;
