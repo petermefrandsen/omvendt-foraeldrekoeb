@@ -146,6 +146,7 @@ export interface Resultat {
   egenbetaling: number // egne midler + negativ likviditet i alt
   irr: number | null
   alternativFormue: number
+  opsparetOverskud: number // positive år opsparet med det alternative afkast
   advarsler: string[]
   raad: string[]
 }
@@ -385,6 +386,7 @@ export function beregn(inp: Input): Resultat {
   const pengestroemme: number[] = [-inp.egneMidler]
   let samledeGaver = 0
   let alternativ = inp.egneMidler
+  let opsparet = 0
 
   for (let t = 1; t <= inp.horisont; t++) {
     const lejeFaktor = Math.pow(1 + inp.aarligLejestigning / 100, t - 1)
@@ -449,6 +451,7 @@ export function beregn(inp: Input): Resultat {
     pengestroemme.push(likviditet)
     // Alternativ: de samme egne penge investeret med det alternative afkast.
     alternativ = alternativ * (1 + inp.alternativtAfkast / 100) + Math.max(0, -likviditet)
+    opsparet = opsparet * (1 + inp.alternativtAfkast / 100) + Math.max(0, likviditet)
   }
 
   const sidste = aarListe[aarListe.length - 1]
@@ -527,6 +530,7 @@ export function beregn(inp: Input): Resultat {
     egenbetaling,
     irr: irr(pengestroemme),
     alternativFormue: alternativ,
+    opsparetOverskud: opsparet,
     advarsler,
     raad,
   }

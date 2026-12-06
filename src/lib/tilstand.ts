@@ -1,40 +1,53 @@
 // Gem og del et scenarie: i URL'en (#s=...) og i localStorage.
 import { standardInput, type Input } from './beregning'
+import { standardForaeldre, type ForaeldreInput } from './arv'
 
 const NOEGLE = 'omvendt-foraeldrekoeb:scenarie'
 
-function rens(data: unknown): Input {
-  const ud: Input = { ...standardInput }
+export interface Scenarie {
+  barn: Input
+  foraeldre: ForaeldreInput
+}
+
+function rens<T extends object>(standard: T, data: unknown): T {
+  const ud = { ...standard }
   if (data && typeof data === 'object') {
-    for (const k of Object.keys(standardInput) as (keyof Input)[]) {
-      const v = (data as Record<string, unknown>)[k]
-      if (typeof v === typeof standardInput[k]) (ud as unknown as Record<string, unknown>)[k] = v
+    for (const k of Object.keys(standard) as (keyof T)[]) {
+      const v = (data as Record<string, unknown>)[k as string]
+      if (typeof v === typeof standard[k]) (ud as Record<string, unknown>)[k as string] = v
     }
   }
   return ud
 }
 
-export function indlaes(): Input {
+function fraData(data: unknown): Scenarie {
+  const d = (data ?? {}) as Partial<Record<'barn' | 'foraeldre', unknown>>
+  // Ældre links indeholdt kun barnets input direkte.
+  const barn = 'barn' in d ? d.barn : data
+  return { barn: rens(standardInput, barn), foraeldre: rens(standardForaeldre, d.foraeldre) }
+}
+
+export function indlaes(): Scenarie {
   try {
     const m = location.hash.match(/s=([^&]+)/)
-    if (m) return rens(JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1]))))))
+    if (m) return fraData(JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1]))))))
     const gemt = localStorage.getItem(NOEGLE)
-    if (gemt) return rens(JSON.parse(gemt))
+    if (gemt) return fraData(JSON.parse(gemt))
   } catch {
     /* ugyldigt scenarie: brug standard */
   }
-  return { ...standardInput }
+  return fraData(null)
 }
 
-export function gem(inp: Input): void {
+export function gem(s: Scenarie): void {
   try {
-    localStorage.setItem(NOEGLE, JSON.stringify(inp))
+    localStorage.setItem(NOEGLE, JSON.stringify(s))
   } catch {
     /* fx privat tilstand */
   }
 }
 
-export function delLink(inp: Input): string {
-  const kode = encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(inp)))))
+export function delLink(s: Scenarie): string {
+  const kode = encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(s)))))
   return `${location.origin}${location.pathname}#s=${kode}`
 }

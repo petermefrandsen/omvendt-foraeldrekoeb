@@ -279,7 +279,8 @@
     <h2>Plan</h2>
     <ol>
       <li><strong>Fase 1 – beregner (nu):</strong> alle input, år-for-år-beregning, månedsbudget, dækningsleje, salg og IRR, partner, gaver i et valgt antal år, advarsler, gode råd, grafer, deling via link og tests.</li>
-      <li><strong>Fase 2 – beslutningsstøtte:</strong> følsomhed (rente, prisfald, tomgang), forældrenes økonomi før og efter, flere scenarier side om side.</li>
+      <li><strong>Fase 2 – arv og boafgift (nu):</strong> fanen Arv og boafgift sammenligner at gøre ingenting, at blive boende og give gaver finansieret af et lån i friværdien, og omvendt forældrekøb. Trappet bidrag og 60 %-regler i beregneren.</li>
+      <li><strong>Fase 3:</strong> følsomhed (rente, prisfald, tomgang) og flere scenarier side om side.</li>
       <li><strong>Senere:</strong> <a href="https://github.com/petermefrandsen/omvendt-foraeldrekoeb/issues/2">forældrene sælger deres eget hus</a> og <a href="https://github.com/petermefrandsen/omvendt-foraeldrekoeb/issues/3">flere søskende</a>.</li>
     </ol>
   </section>
