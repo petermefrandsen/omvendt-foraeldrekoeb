@@ -39,3 +39,13 @@ describe('arv', () => {
     expect(med).toBeGreaterThan(uden)
   })
 })
+
+describe('forældrene køber selv', () => {
+  it('giver mere til familien end at barnet køber og forældrene investerer', () => {
+    const f = { ...standardForaeldre, harHus: false, likvidFormue: 0, afkast: 4 }
+    const b = { ...standardInput, horisont: 20, foraeldrelaan: 0, gaveAar: 0, antalGivere: 0 as const }
+    const r = beregnArv(f, b)
+    expect(r.forloeb[0].navn).toBe('Forældrene køber selv')
+    expect(r.forloeb[0].familienIAlt).toBeGreaterThan(r.forloeb[2].familienIAlt)
+  })
+})

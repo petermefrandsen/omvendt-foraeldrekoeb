@@ -5,6 +5,7 @@ import { beregn, kr, type Input, type Resultat } from './beregning'
 
 export interface ForaeldreInput {
   par: boolean // to forældre; ved uskiftet bo giver sidste dødsfald to bundfradrag
+  harHus: boolean // true: forældrene ejer et hus i dag. false: de har kontanter og kan købe selv
   husvaerdi: number // værdien af forældrenes nuværende hus
   restgaeld: number
   likvidFormue: number // opsparing i dag
@@ -28,6 +29,7 @@ export interface ForaeldreInput {
 
 export const standardForaeldre: ForaeldreInput = {
   par: true,
+  harHus: true,
   husvaerdi: 2_500_000,
   restgaeld: 0,
   likvidFormue: 50_000,
@@ -92,8 +94,10 @@ export function beregnArv(f: ForaeldreInput, barn: Input): ArvResultat {
   const bo1 = husN - f.restgaeld + likvidN
   const afg1 = boafgift(bo1, bundfradrag)
   const forloeb1: Forloeb = {
-    navn: 'Gør ingenting',
-    beskrivelse: 'Forældrene bliver boende som ejere, og barnet arver huset.',
+    navn: f.harHus ? 'Gør ingenting' : 'Forældrene køber selv',
+    beskrivelse: f.harHus
+      ? 'Forældrene bliver boende som ejere, og barnet arver huset.'
+      : 'Forældrene køber boligen kontant for deres opsparing, og barnet arver den.',
     boligudgiftMd: ejerudgift / 12,
     aeldrecheckTabt: 0,
     boVedDoed: bo1,
@@ -122,8 +126,8 @@ export function beregnArv(f: ForaeldreInput, barn: Input): ArvResultat {
   const bo2 = husN - f.restgaeld - laan + likvidN
   const afg2 = boafgift(bo2, bundfradrag)
   const forloeb2: Forloeb = {
-    navn: 'Bliv boende + gaver',
-    beskrivelse: 'Forældrene låner afdragsfrit i friværdien (højst 60 %) og giver barnet afgiftsfrie gaver hvert år.',
+    navn: f.harHus ? 'Bliv boende + gaver' : 'Køb selv + gaver',
+    beskrivelse: 'Forældrene ejer boligen, låner afdragsfrit i friværdien (højst 60 %) og giver barnet afgiftsfrie gaver hvert år.',
     boligudgiftMd: ejerudgift / 12,
     aeldrecheckTabt: 0,
     boVedDoed: bo2,
@@ -140,7 +144,7 @@ export function beregnArv(f: ForaeldreInput, barn: Input): ArvResultat {
 
   // 3. Omvendt forældrekøb: forældrene sælger huset, barnet køber boligen (beregneren), forældrene lejer.
   const barnRes = beregn(barn)
-  const provenu = f.husvaerdi * (1 - f.salgsomkostningerPct / 100) - f.restgaeld
+  const provenu = f.husvaerdi * (1 - (f.harHus ? f.salgsomkostningerPct : 0) / 100) - f.restgaeld
   let kontant = provenu + f.likvidFormue - barn.foraeldrelaan
   if (kontant < 0)
     advarsler.push('Forældrelånet i beregneren er større end det, forældrene får ud af at sælge huset.')
@@ -167,7 +171,9 @@ export function beregnArv(f: ForaeldreInput, barn: Input): ArvResultat {
     barnRes.nettoformue + barnRes.opsparetOverskud + (barnRes.avanceskat - avanceskat) - barnRes.alternativFormue
   const forloeb3: Forloeb = {
     navn: 'Omvendt forældrekøb',
-    beskrivelse: 'Forældrene sælger huset og lejer den bolig, barnet køber i beregneren.',
+    beskrivelse: f.harHus
+      ? 'Forældrene sælger huset og lejer den bolig, barnet køber i beregneren.'
+      : 'Barnet køber boligen (beregneren). Forældrene lejer og investerer deres opsparing.',
     boligudgiftMd: barn.maanedligLeje - f.boligydelse,
     aeldrecheckTabt,
     boVedDoed: bo3,
@@ -176,8 +182,8 @@ export function beregnArv(f: ForaeldreInput, barn: Input): ArvResultat {
     barnetsGevinst: barnGevinst,
     familienIAlt: bo3 - afg3 + barnGevinst,
     forklaring: [
-      `Salgsprovenu: ${kr(provenu)} Heraf lånes ${kr(barn.foraeldrelaan)} rentefrit til barnet.`,
-      `Huslejen ud over de sparede ejerudgifter og gaverne (${kr(barnRes.samledeGaver)}) betales af provenuet.`,
+      `${f.harHus ? 'Salgsprovenu' : 'Opsparing'}: ${kr(provenu)} Heraf lånes ${kr(barn.foraeldrelaan)} rentefrit til barnet.`,
+      `Huslejen ud over de sparede ejerudgifter og gaverne (${kr(barnRes.samledeGaver)}) betales af ${f.harHus ? 'provenuet' : 'opsparingen'}, som giver ${String(f.afkast).replace('.', ',')} % om året.`,
       avanceskat > 0
         ? `Barnet betaler ${kr(avanceskat)} i skat af gevinsten ved salg, fordi barnet ikke selv har boet der.`
         : 'Antaget at barnet selv flytter ind senere, så gevinsten kan blive skattefri efter parcelhusreglen.',

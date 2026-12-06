@@ -25,11 +25,15 @@
     <details open>
       <summary>Forældrene</summary>
       <label class="check"><input type="checkbox" bind:checked={f.par} /> To forældre (uskiftet bo giver to bundfradrag)</label>
-      <Felt label="Husets værdi i dag" bind:value={f.husvaerdi} step={25000} />
+      <div class="radio">
+        <label><input type="radio" bind:group={f.harHus} value={true} /> Ejer et hus i dag</label>
+        <label><input type="radio" bind:group={f.harHus} value={false} /> Har opsparingen til at købe selv</label>
+      </div>
+      <Felt label={f.harHus ? 'Husets værdi i dag' : 'Pris på boligen de ville købe'} bind:value={f.husvaerdi} step={25000} hjaelp={f.harHus ? undefined : 'Det samme beløb antages at være deres opsparing, som de kan investere, hvis barnet køber i stedet.'} />
       <Felt label="Restgæld i huset" bind:value={f.restgaeld} step={25000} />
       <Felt label="Opsparing (likvid formue)" bind:value={f.likvidFormue} step={10000} />
       <label class="check"><input type="checkbox" bind:checked={f.faarAeldrecheck} /> Får ældrecheck i dag</label>
-      <Felt label="Afkast på opsparing efter skat" bind:value={f.afkast} enhed="%/år" step={0.5} />
+      <Felt label="Afkast på opsparing efter skat" bind:value={f.afkast} enhed="%/år" step={0.5} hjaelp="Efter aktieskat og evt. lavere pensionstillæg, fordi afkastet tæller som indkomst." />
     </details>
     <details open>
       <summary>Udgifter som ejere</summary>
@@ -47,7 +51,7 @@
     </details>
     <details open>
       <summary>Omvendt forældrekøb</summary>
-      <Felt label="Salgsomkostninger, forældrenes hus" bind:value={f.salgsomkostningerPct} enhed="%" step={0.5} />
+      {#if f.harHus}<Felt label="Salgsomkostninger, forældrenes hus" bind:value={f.salgsomkostningerPct} enhed="%" step={0.5} />{/if}
       <Felt label="Forventet boligydelse som lejer" bind:value={f.boligydelse} enhed="kr./md." step={250} hjaelp="Usikker. Brug beregneren på borger.dk." />
       <label class="check"><input type="checkbox" bind:checked={f.barnFlytterInd} /> Barnet flytter selv ind senere (parcelhusreglen)</label>
     </details>
@@ -149,6 +153,13 @@
   summary {
     font-weight: 600;
     cursor: pointer;
+  }
+  .radio {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    font-size: 0.9rem;
+    margin: 0.5rem 0;
   }
   .check {
     display: block;
