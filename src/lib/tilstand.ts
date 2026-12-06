@@ -1,12 +1,14 @@
 // Gem og del et scenarie: i URL'en (#s=...) og i localStorage.
 import { standardInput, type Input } from './beregning'
 import { standardForaeldre, type ForaeldreInput } from './arv'
+import { standardOverblik, type OverblikInput } from './overblik'
 
 const NOEGLE = 'omvendt-foraeldrekoeb:scenarie'
 
 export interface Scenarie {
   barn: Input
   foraeldre: ForaeldreInput
+  overblik: OverblikInput
 }
 
 function rens<T extends object>(standard: T, data: unknown): T {
@@ -21,10 +23,14 @@ function rens<T extends object>(standard: T, data: unknown): T {
 }
 
 function fraData(data: unknown): Scenarie {
-  const d = (data ?? {}) as Partial<Record<'barn' | 'foraeldre', unknown>>
+  const d = (data ?? {}) as Partial<Record<'barn' | 'foraeldre' | 'overblik', unknown>>
   // Ældre links indeholdt kun barnets input direkte.
   const barn = 'barn' in d ? d.barn : data
-  return { barn: rens(standardInput, barn), foraeldre: rens(standardForaeldre, d.foraeldre) }
+  return {
+    barn: rens(standardInput, barn),
+    foraeldre: rens(standardForaeldre, d.foraeldre),
+    overblik: rens(standardOverblik, d.overblik),
+  }
 }
 
 export function indlaes(): Scenarie {
