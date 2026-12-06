@@ -106,6 +106,23 @@ export const satser2026 = {
     note: 'Ca. 33 % fradragsværdi under grænsen, ca. 25 % over (afhænger af kommuneskat). Dobbelt grænse for ægtefæller.',
     verificeres: true,
   },
+  rentefradragEkstra: {
+    navn: 'Ekstra fradragsværdi for renter under grænsen',
+    vaerdi: 8,
+    enhed: '%',
+    kilde: 'TAX.DK: Skatteberegning 2026 (nedslag for negativ nettokapitalindkomst)',
+    kildeUrl: 'https://tax.dk/beregn/skat26.htm',
+    note: 'Lægges oven i kommuneskatten, så fradraget er ca. 33 % op til grænsen.',
+    verificeres: true,
+  },
+  kapitalBundbeloeb: {
+    navn: 'Bundbeløb for kapitalindkomst i mellemskattegrundlaget',
+    vaerdi: 55_000,
+    enhed: 'kr',
+    kilde: 'Skattestyrelsen: Bundskat, mellemskat, topskat og toptopskat',
+    kildeUrl: 'https://skat.dk/hjaelp/bundskat-mellemskat-topskat-og-toptopskat',
+    note: 'Dobbelt for ægtefæller. Bruges ved skat af avance ved salg.',
+  },
   ejendomsvaerdiskatLav: {
     navn: 'Ejendomsværdiskat, lav sats',
     vaerdi: 0.51,
